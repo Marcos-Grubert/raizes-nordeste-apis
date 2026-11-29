@@ -3,7 +3,7 @@ services:
     image: postgres:17-alpine
     container_name: raizes-nordeste-db
     environment:
-      POSTGRES_DB: ${DB_URL}
+      POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
