@@ -33,8 +33,13 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/customers").permitAll()
                         .requestMatchers("/api/users", "/api/users/**").hasRole("HEADQUARTERS_MANAGER")
-                        .anyRequest().authenticated()
+                        .requestMatchers("/api/customers", "/api/customers/**")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .requestMatchers("/api/addresses", "/api/addresses/**")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .anyRequest().denyAll()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

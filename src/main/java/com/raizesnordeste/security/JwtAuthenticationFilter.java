@@ -7,6 +7,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -19,6 +21,8 @@ import java.util.List;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
@@ -57,11 +61,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             String roleClaim = decodedJWT.getClaim("role").asString();
                             String roleName = (roleClaim != null && !roleClaim.isBlank())
                                     ? roleClaim
-                                    : user.getRoleName().name();
+                                    : (user.getRoleName() != null ? user.getRoleName().name() : null);
 
-                            List<SimpleGrantedAuthority> authorities = List.of(
-                                    new SimpleGrantedAuthority("ROLE_" + roleName)
-                            );
+                            List<SimpleGrantedAuthority> authorities = (roleName != null && !roleName.isBlank())
+                                    ? List.of(new SimpleGrantedAuthority("ROLE_" + roleName))
+                                    : List.of();
 
                             UsernamePasswordAuthenticationToken authentication =
                                     new UsernamePasswordAuthenticationToken(user, null, authorities);
@@ -73,6 +77,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         } catch (IllegalArgumentException ex) {
             SecurityContextHolder.clearContext();
+        } catch (Exception ex) {
+            SecurityContextHolder.clearContext();
+            log.warn("Falha ao processar autenticação JWT para {}: {}", request.getRequestURI(), ex.getMessage());
         }
 
         filterChain.doFilter(request, response);
