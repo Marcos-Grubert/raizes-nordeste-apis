@@ -32,27 +32,44 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(auth -> auth
+                        // Rotas publicas
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/customers").permitAll()
-                        .requestMatchers("/api/users", "/api/users/**").hasRole("HEADQUARTERS_MANAGER")
+
+                        // adminsitração global de users
+                        .requestMatchers("/api/users", "/api/users/**")
+                        .hasRole("HEADQUARTERS_MANAGER")
+
+                        // permissoes para tratamento de clientes e endereços
                         .requestMatchers("/api/customers", "/api/customers/**")
-                        .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "STORE_MANAGER", "CUSTOMER")
                         .requestMatchers("/api/addresses", "/api/addresses/**")
-                        .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "STORE_MANAGER", "CUSTOMER")
+
+                        //leitura para equipe e clientes, edição apenas para matriz
                         .requestMatchers(HttpMethod.GET, "/api/units", "/api/units/**")
-                        .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "STORE_MANAGER", "ATTENDANT", "COOK", "CUSTOMER")
                         .requestMatchers("/api/units", "/api/units/**")
                         .hasRole("HEADQUARTERS_MANAGER")
+
+                        // produtos e cardapios, leitura apenas para clientes e equipe, edicao para matriz
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**")
-                        .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "STORE_MANAGER", "ATTENDANT", "COOK", "CUSTOMER")
                         .requestMatchers("/api/products", "/api/products/**")
                         .hasRole("HEADQUARTERS_MANAGER")
+
+                        // pedidos - operação multicanal (cliente, atendente, cozinha, gerente de loja e matriz)
                         .requestMatchers("/api/orders", "/api/orders/**")
-                        .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "STORE_MANAGER", "ATTENDANT", "COOK", "CUSTOMER")
+
+                        // estoque - gestao local e da matriz
                         .requestMatchers("/api/inventories", "/api/inventories/**")
-                        .hasRole("HEADQUARTERS_MANAGER")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "STORE_MANAGER")
+
+                        // fidelidade e LGPD - cliente e matriz
                         .requestMatchers("/api/loyalty", "/api/loyalty/**")
                         .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+
                         .anyRequest().denyAll()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
