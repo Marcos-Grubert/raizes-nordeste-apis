@@ -39,6 +39,10 @@ public class SecurityConfig {
                         .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
                         .requestMatchers("/api/addresses", "/api/addresses/**")
                         .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/units", "/api/units/**")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "CUSTOMER")
+                        .requestMatchers("/api/units", "/api/units/**")
+                        .hasRole("HEADQUARTERS_MANAGER")
                         .anyRequest().denyAll()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
