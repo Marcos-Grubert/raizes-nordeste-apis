@@ -9,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -41,7 +42,7 @@ public class UserService {
                 .roleName(request.roleName())
                 .activeAccount(request.activeAccount() == null || request.activeAccount())
                 .createdByUserId(actorUserId)
-                .createdAt(now)
+                .createdAt(Instant.now())
                 .build();
 
         User saved = userRepository.save(user);
@@ -97,7 +98,7 @@ public class UserService {
         }
 
         user.setUpdatedByUserId(actorUserId);
-        user.setUpdatedAt(OffsetDateTime.now());
+        user.setUpdatedAt(Instant.now());
 
         return toResponse(userRepository.save(user));
     }

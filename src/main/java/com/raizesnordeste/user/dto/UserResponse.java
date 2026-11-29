@@ -1,7 +1,8 @@
 package com.raizesnordeste.user.dto;
 
 import com.raizesnordeste.user.model.UserRole;
-import java.time.OffsetDateTime;
+
+import java.time.Instant;
 
 public record UserResponse(
         Long id,
@@ -12,9 +13,9 @@ public record UserResponse(
         boolean emailConfirmed,
         UserRole roleName,
         boolean activeAccount,
-        OffsetDateTime lastLoginAt,
+        Instant lastLoginAt,
         String lastLoginIpAddress,
-        OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        Instant createdAt,
+        Instant updatedAt
 ) {
 }
