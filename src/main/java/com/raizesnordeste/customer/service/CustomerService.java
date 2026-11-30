@@ -69,47 +69,29 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public List<CustomerResponse> findAll() {
         User currentUser = getCurrentUser();
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
-            return customerRepository.findAll()
-                    .stream()
-                    .map(this::toResponse)
-                    .toList();
-        }
-
         if (currentUser.getRoleName() == UserRole.CUSTOMER) {
             return resolveOwnCustomer(currentUser)
                     .map(customer -> List.of(toResponse(customer)))
                     .orElse(List.of());
         }
 
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado.");
+        return customerRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public CustomerResponse findById(Long id) {
         Customer customer = getCustomerOrThrow(id);
-        User currentUser = getCurrentUser();
-
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
-            return toResponse(customer);
-        }
-
-        if (currentUser.getRoleName() == UserRole.CUSTOMER) {
-            Customer ownCustomer = resolveOwnCustomer(currentUser)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado para este cliente."));
-            if (!ownCustomer.getId().equals(customer.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado para este cliente.");
-            }
-            return toResponse(customer);
-        }
-
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado.");
+        checkCustomerAccess(customer.getId());
+        return toResponse(customer);
     }
 
     @Transactional
     public CustomerResponse update(Long id, UpdateCustomerRequest request) {
         Customer customer = getCustomerOrThrow(id);
-        User currentUser = checkOwnershipOrManager(customer.getId());
+        User currentUser = checkCustomerAccess(customer.getId());
 
         String normalizedEmail = request.emailAddress().trim().toLowerCase();
         String previousEmail = customer.getEmailAddress();
@@ -137,7 +119,7 @@ public class CustomerService {
     @Transactional(rollbackFor = Exception.class)
     public String delete(Long id) {
         Customer customer = getCustomerOrThrow(id);
-        checkOwnershipOrManager(customer.getId());
+        checkCustomerAccess(customer.getId());
 
         try {
             userRepository.findAll().stream()
@@ -177,18 +159,16 @@ public class CustomerService {
         });
     }
 
-    private User checkOwnershipOrManager(Long targetCustomerId) {
+    private User checkCustomerAccess(Long targetCustomerId) {
         User currentUser = getCurrentUser();
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
+        if (currentUser.getRoleName() != UserRole.CUSTOMER) {
             return currentUser;
         }
-        if (currentUser.getRoleName() == UserRole.CUSTOMER) {
-            Long ownCustomerId = resolveOwnCustomer(currentUser)
-                    .map(Customer::getId)
-                    .orElse(null);
-            if (ownCustomerId != null && ownCustomerId.equals(targetCustomerId)) {
-                return currentUser;
-            }
+        Long ownCustomerId = resolveOwnCustomer(currentUser)
+                .map(Customer::getId)
+                .orElse(null);
+        if (ownCustomerId != null && ownCustomerId.equals(targetCustomerId)) {
+            return currentUser;
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado para este cliente.");
     }

@@ -39,7 +39,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse create(CreateProductRequest request) {
-        requireManager();
+        requireHeadquartersManager();
 
         String normalizedSku = request.sku().trim().toUpperCase();
         if (productRepository.existsBySkuIgnoreCase(normalizedSku)) {
@@ -64,16 +64,19 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<ProductResponse> findAll(Long unitId) {
-        User currentUser = getCurrentUser();
+        UserRole role = getCurrentUser().getRoleName();
 
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
+        if (role == UserRole.HEADQUARTERS_MANAGER
+                || role == UserRole.STORE_MANAGER
+                || role == UserRole.ATTENDANT
+                || role == UserRole.COOK) {
             List<Product> products = (unitId != null)
                     ? productRepository.findByUnit_Id(unitId)
                     : productRepository.findAll();
             return products.stream().map(this::toResponse).toList();
         }
 
-        if (currentUser.getRoleName() == UserRole.CUSTOMER) {
+        if (role == UserRole.CUSTOMER) {
             List<Product> products = (unitId != null)
                     ? productRepository.findByUnit_IdAndAvailableTrue(unitId)
                     : productRepository.findByAvailableTrue();
@@ -85,10 +88,10 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public ProductResponse findById(Long id) {
-        User currentUser = getCurrentUser();
+        UserRole role = getCurrentUser().getRoleName();
         Product product = getProductOrThrow(id);
 
-        if (currentUser.getRoleName() == UserRole.CUSTOMER && !product.isAvailable()) {
+        if (role == UserRole.CUSTOMER && !product.isAvailable()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Produto não encontrado.");
         }
 
@@ -97,7 +100,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse update(Long id, UpdateProductRequest request) {
-        requireManager();
+        requireHeadquartersManager();
         Product product = getProductOrThrow(id);
 
         String normalizedSku = request.sku().trim().toUpperCase();
@@ -121,7 +124,7 @@ public class ProductService {
 
     @Transactional
     public String delete(Long id) {
-        requireManager();
+        requireHeadquartersManager();
         Product product = getProductOrThrow(id);
 
         productRepository.delete(product);
@@ -137,10 +140,12 @@ public class ProductService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unidade informada não encontrada."));
     }
 
-    private void requireManager() {
-        User currentUser = getCurrentUser();
-        if (currentUser.getRoleName() != UserRole.HEADQUARTERS_MANAGER) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas gestores da matriz podem gerenciar produtos.");
+    private void requireHeadquartersManager() {
+        if (getCurrentUser().getRoleName() != UserRole.HEADQUARTERS_MANAGER) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Apenas gestores da matriz podem gerenciar produtos."
+            );
         }
     }
 

@@ -44,7 +44,7 @@ public class InventoryService {
 
     @Transactional
     public InventoryResponse create(CreateInventoryRequest request) {
-        requireManager();
+        requireInventoryRole();
 
         if (inventoryRepository.existsByUnit_IdAndProduct_Id(request.unitId(), request.productId())) {
             throw new ResponseStatusException(
@@ -71,7 +71,7 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public List<InventoryResponse> findAll(Long unitId) {
-        requireManager();
+        requireInventoryRole();
 
         List<Inventory> items = (unitId != null)
                 ? inventoryRepository.findByUnit_Id(unitId)
@@ -82,13 +82,13 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public InventoryResponse findById(Long id) {
-        requireManager();
+        requireInventoryRole();
         return toResponse(getInventoryOrThrow(id));
     }
 
     @Transactional
     public InventoryResponse update(Long id, UpdateInventoryRequest request) {
-        requireManager();
+        requireInventoryRole();
         Inventory inventory = getInventoryOrThrow(id);
 
         inventory.setQuantity(request.quantity());
@@ -99,7 +99,7 @@ public class InventoryService {
 
     @Transactional
     public InventoryResponse adjust(Long id, AdjustInventoryRequest request) {
-        requireManager();
+        requireInventoryRole();
         Inventory inventory = getInventoryOrThrow(id);
 
         int updatedQuantity = inventory.getQuantity() + request.delta();
@@ -116,7 +116,7 @@ public class InventoryService {
 
     @Transactional
     public String delete(Long id) {
-        requireManager();
+        requireHeadquartersManager();
         Inventory inventory = getInventoryOrThrow(id);
 
         inventoryRepository.delete(inventory);
@@ -124,12 +124,21 @@ public class InventoryService {
         return "Registro de estoque removido com sucesso.";
     }
 
-    private void requireManager() {
-        User currentUser = getCurrentUser();
-        if (currentUser.getRoleName() != UserRole.HEADQUARTERS_MANAGER) {
+    private void requireInventoryRole() {
+        UserRole role = getCurrentUser().getRoleName();
+        if (role != UserRole.HEADQUARTERS_MANAGER && role != UserRole.STORE_MANAGER) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Apenas gestores da matriz podem gerenciar o estoque."
+                    "Apenas gestores da matriz ou gerentes de loja podem gerenciar o estoque."
+            );
+        }
+    }
+
+    private void requireHeadquartersManager() {
+        if (getCurrentUser().getRoleName() != UserRole.HEADQUARTERS_MANAGER) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Apenas gestores da matriz podem excluir registros de estoque."
             );
         }
     }

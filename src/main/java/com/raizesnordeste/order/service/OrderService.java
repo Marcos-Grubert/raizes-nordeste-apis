@@ -105,15 +105,19 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<OrderResponse> findAll() {
         User currentUser = getCurrentUser();
+        UserRole role = currentUser.getRoleName();
 
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
+        if (role == UserRole.HEADQUARTERS_MANAGER
+                || role == UserRole.STORE_MANAGER
+                || role == UserRole.ATTENDANT
+                || role == UserRole.COOK) {
             return orderRepository.findAllByOrderByCreatedAtDesc()
                     .stream()
                     .map(this::toResponse)
                     .toList();
         }
 
-        if (currentUser.getRoleName() == UserRole.CUSTOMER) {
+        if (role == UserRole.CUSTOMER) {
             return orderRepository.findByCustomerUser_IdOrderByCreatedAtDesc(currentUser.getId())
                     .stream()
                     .map(this::toResponse)
@@ -133,7 +137,17 @@ public class OrderService {
 
     @Transactional
     public OrderResponse updateStatus(Long id, UpdateOrderStatusRequest request) {
-        requireManager();
+        UserRole role = getCurrentUser().getRoleName();
+        if (role != UserRole.HEADQUARTERS_MANAGER
+                && role != UserRole.STORE_MANAGER
+                && role != UserRole.ATTENDANT
+                && role != UserRole.COOK) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Apenas equipe operacional ou gestão pode atualizar o status do pedido."
+            );
+        }
+
         Order order = getOrderOrThrow(id);
         order.setStatus(request.status());
         return toResponse(orderRepository.save(order));
@@ -141,9 +155,15 @@ public class OrderService {
 
     @Transactional
     public OrderResponse registerPaymentResult(Long id, PaymentCallbackRequest request) {
-        requireManager();
-        Order order = getOrderOrThrow(id);
+        UserRole role = getCurrentUser().getRoleName();
+        if (role != UserRole.HEADQUARTERS_MANAGER && role != UserRole.STORE_MANAGER) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Apenas gestão pode registrar o retorno de pagamento do pedido."
+            );
+        }
 
+        Order order = getOrderOrThrow(id);
         order.setPaymentStatus(request.paymentStatus());
         if (request.paymentReference() != null && !request.paymentReference().isBlank()) {
             order.setPaymentReference(request.paymentReference().trim());
@@ -178,31 +198,33 @@ public class OrderService {
 
     @Transactional
     public String delete(Long id) {
-        requireManager();
-        Order order = getOrderOrThrow(id);
+        if (getCurrentUser().getRoleName() != UserRole.HEADQUARTERS_MANAGER) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Apenas gestores da matriz podem excluir pedidos."
+            );
+        }
 
+        Order order = getOrderOrThrow(id);
         orderRepository.delete(order);
         orderRepository.flush();
         return "Pedido removido com sucesso.";
     }
 
     private void checkOrderAccess(Order order, User currentUser) {
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
+        UserRole role = currentUser.getRoleName();
+        if (role == UserRole.HEADQUARTERS_MANAGER
+                || role == UserRole.STORE_MANAGER
+                || role == UserRole.ATTENDANT
+                || role == UserRole.COOK) {
             return;
         }
-        if (currentUser.getRoleName() == UserRole.CUSTOMER
+        if (role == UserRole.CUSTOMER
                 && order.getCustomerUser() != null
                 && order.getCustomerUser().getId().equals(currentUser.getId())) {
             return;
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não tem permissão para acessar este pedido.");
-    }
-
-    private void requireManager() {
-        User currentUser = getCurrentUser();
-        if (currentUser.getRoleName() != UserRole.HEADQUARTERS_MANAGER) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas gestores da matriz podem executar esta operação.");
-        }
     }
 
     private User getCurrentUser() {

@@ -45,7 +45,7 @@ public class AddressService {
         Customer customer = customerRepository.findById(targetCustomerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente não encontrado."));
 
-        checkOwnershipOrManager(currentUser, customer.getId());
+        checkCustomerAccess(currentUser, customer.getId());
 
         boolean isDefault = request.defaultAddress() == null || request.defaultAddress();
         if (isDefault) {
@@ -71,13 +71,6 @@ public class AddressService {
     public List<AddressResponse> findAll() {
         User currentUser = getCurrentUser();
 
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
-            return addressRepository.findAll()
-                    .stream()
-                    .map(this::toResponse)
-                    .toList();
-        }
-
         if (currentUser.getRoleName() == UserRole.CUSTOMER) {
             return resolveOwnCustomer(currentUser)
                     .map(customer -> addressRepository.findByCustomerId(customer.getId())
@@ -87,14 +80,17 @@ public class AddressService {
                     .orElse(List.of());
         }
 
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado.");
+        return addressRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public AddressResponse findById(Long id) {
         Address address = getAddressOrThrow(id);
         User currentUser = getCurrentUser();
-        checkOwnershipOrManager(currentUser, address.getCustomerId());
+        checkCustomerAccess(currentUser, address.getCustomerId());
         return toResponse(address);
     }
 
@@ -102,7 +98,7 @@ public class AddressService {
     public AddressResponse update(Long id, UpdateAddressRequest request) {
         Address address = getAddressOrThrow(id);
         User currentUser = getCurrentUser();
-        checkOwnershipOrManager(currentUser, address.getCustomerId());
+        checkCustomerAccess(currentUser, address.getCustomerId());
 
         if (Boolean.TRUE.equals(request.defaultAddress())) {
             clearDefaultAddress(address.getCustomerId(), address.getId());
@@ -124,7 +120,7 @@ public class AddressService {
     public String delete(Long id) {
         Address address = getAddressOrThrow(id);
         User currentUser = getCurrentUser();
-        checkOwnershipOrManager(currentUser, address.getCustomerId());
+        checkCustomerAccess(currentUser, address.getCustomerId());
 
         addressRepository.delete(address);
         addressRepository.flush();
@@ -132,24 +128,20 @@ public class AddressService {
     }
 
     private Long resolveCustomerIdForCreate(User currentUser, Long requestedCustomerId) {
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
+        if (currentUser.getRoleName() != UserRole.CUSTOMER) {
             if (requestedCustomerId == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o customerId do cliente.");
             }
             return requestedCustomerId;
         }
 
-        if (currentUser.getRoleName() == UserRole.CUSTOMER) {
-            Long ownCustomerId = resolveOwnCustomer(currentUser)
-                    .map(Customer::getId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Cliente vinculado não encontrado."));
-            if (requestedCustomerId != null && !requestedCustomerId.equals(ownCustomerId)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado para este cliente.");
-            }
-            return ownCustomerId;
+        Long ownCustomerId = resolveOwnCustomer(currentUser)
+                .map(Customer::getId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Cliente vinculado não encontrado."));
+        if (requestedCustomerId != null && !requestedCustomerId.equals(ownCustomerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado para este cliente.");
         }
-
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado.");
+        return ownCustomerId;
     }
 
     private void clearDefaultAddress(Long customerId, Long excludeAddressId) {
@@ -162,17 +154,15 @@ public class AddressService {
         }
     }
 
-    private void checkOwnershipOrManager(User currentUser, Long targetCustomerId) {
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
+    private void checkCustomerAccess(User currentUser, Long targetCustomerId) {
+        if (currentUser.getRoleName() != UserRole.CUSTOMER) {
             return;
         }
-        if (currentUser.getRoleName() == UserRole.CUSTOMER) {
-            Long ownCustomerId = resolveOwnCustomer(currentUser)
-                    .map(Customer::getId)
-                    .orElse(null);
-            if (ownCustomerId != null && ownCustomerId.equals(targetCustomerId)) {
-                return;
-            }
+        Long ownCustomerId = resolveOwnCustomer(currentUser)
+                .map(Customer::getId)
+                .orElse(null);
+        if (ownCustomerId != null && ownCustomerId.equals(targetCustomerId)) {
+            return;
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso negado para este endereço.");
     }

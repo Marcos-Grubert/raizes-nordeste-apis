@@ -30,7 +30,7 @@ public class UnitService {
 
     @Transactional
     public UnitResponse create(CreateUnitRequest request) {
-        requireManager();
+        requireHeadquartersManager();
 
         String normalizedCode = request.code().trim().toUpperCase();
         if (unitRepository.existsByCodeIgnoreCase(normalizedCode)) {
@@ -52,16 +52,19 @@ public class UnitService {
 
     @Transactional(readOnly = true)
     public List<UnitResponse> findAll() {
-        User currentUser = getCurrentUser();
+        UserRole role = getCurrentUser().getRoleName();
 
-        if (currentUser.getRoleName() == UserRole.HEADQUARTERS_MANAGER) {
+        if (role == UserRole.HEADQUARTERS_MANAGER
+                || role == UserRole.STORE_MANAGER
+                || role == UserRole.ATTENDANT
+                || role == UserRole.COOK) {
             return unitRepository.findAll()
                     .stream()
                     .map(this::toResponse)
                     .toList();
         }
 
-        if (currentUser.getRoleName() == UserRole.CUSTOMER) {
+        if (role == UserRole.CUSTOMER) {
             return unitRepository.findByActiveTrue()
                     .stream()
                     .map(this::toResponse)
@@ -73,10 +76,10 @@ public class UnitService {
 
     @Transactional(readOnly = true)
     public UnitResponse findById(Long id) {
-        User currentUser = getCurrentUser();
+        UserRole role = getCurrentUser().getRoleName();
         Unit unit = getUnitOrThrow(id);
 
-        if (currentUser.getRoleName() == UserRole.CUSTOMER && !unit.isActive()) {
+        if (role == UserRole.CUSTOMER && !unit.isActive()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unidade não encontrada.");
         }
 
@@ -85,7 +88,7 @@ public class UnitService {
 
     @Transactional
     public UnitResponse update(Long id, UpdateUnitRequest request) {
-        requireManager();
+        requireHeadquartersManager();
         Unit unit = getUnitOrThrow(id);
 
         String normalizedCode = request.code().trim().toUpperCase();
@@ -106,7 +109,7 @@ public class UnitService {
 
     @Transactional
     public String delete(Long id) {
-        requireManager();
+        requireHeadquartersManager();
         Unit unit = getUnitOrThrow(id);
 
         unitRepository.delete(unit);
@@ -114,10 +117,12 @@ public class UnitService {
         return "Unidade removida com sucesso.";
     }
 
-    private void requireManager() {
-        User currentUser = getCurrentUser();
-        if (currentUser.getRoleName() != UserRole.HEADQUARTERS_MANAGER) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas gestores da matriz podem gerenciar unidades.");
+    private void requireHeadquartersManager() {
+        if (getCurrentUser().getRoleName() != UserRole.HEADQUARTERS_MANAGER) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Apenas gestores da matriz podem gerenciar unidades."
+            );
         }
     }
 
