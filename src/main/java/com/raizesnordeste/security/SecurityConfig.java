@@ -52,9 +52,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/units", "/api/units/**")
                         .hasRole("HEADQUARTERS_MANAGER")
 
-                        // produtos e cardapios, leitura apenas para clientes e equipe, edicao para matriz
+                        // produtos e cardapios: leitura para todos, criação para matriz e cozinha, demais ações para matriz
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**")
                         .hasAnyRole("HEADQUARTERS_MANAGER", "STORE_MANAGER", "ATTENDANT", "COOK", "CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/products")
+                        .hasAnyRole("HEADQUARTERS_MANAGER", "COOK")
                         .requestMatchers("/api/products", "/api/products/**")
                         .hasRole("HEADQUARTERS_MANAGER")
 

@@ -39,7 +39,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse create(CreateProductRequest request) {
-        requireHeadquartersManager();
+        requireProductCreator();
 
         String normalizedSku = request.sku().trim().toUpperCase();
         if (productRepository.existsBySkuIgnoreCase(normalizedSku)) {
@@ -138,6 +138,16 @@ public class ProductService {
         }
         return unitRepository.findById(unitId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unidade informada não encontrada."));
+    }
+
+    private void requireProductCreator() {
+        UserRole role = getCurrentUser().getRoleName();
+        if (role != UserRole.HEADQUARTERS_MANAGER && role != UserRole.COOK) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Apenas gestores da matriz ou cozinha podem cadastrar produtos."
+            );
+        }
     }
 
     private void requireHeadquartersManager() {
